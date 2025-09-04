@@ -126,13 +126,23 @@ def build_epub(title, author, cleaned, enrich, cover_png, out_epub):
     book.set_cover("cover.png", cover_bytes)
 
     # global stylesheet for better paragraph spacing
-    style = epub.EpubItem(uid="style_nav", file_name="style.css", media_type="text/css",
-                          content=("body{font-family:serif;} p{margin:0 0 1em 0;} h1,h2{margin:1em 0 .5em;}"))
-    book.add_item(style)
+    nav_css = epub.EpubItem(
+        uid="style_nav",
+        file_name="style/nav.css",
+        media_type="text/css",
+        content=(
+            "body{font-family:serif;} p{margin:0 0 1em 0;} h1,h2{margin:1em 0 .5em;}"
+        ),
+    )
+    book.add_item(nav_css)
 
     extras = epub.EpubHtml(title="Foreword & Notes", file_name="foreword.xhtml", lang="en")
-    extras.content = f"<html><head><link rel='stylesheet' type='text/css' href='style.css'/></head><body><h1>Foreword & Notes</h1>{to_paragraphs(enrich['annotation'])}</body></html>"
+    extras.content = (
+        "<html><head><link rel='stylesheet' type='text/css' href='style/nav.css'/></head>"
+        f"<body><h1>Foreword & Notes</h1>{to_paragraphs(enrich['annotation'])}</body></html>"
+    )
     book.add_item(extras)
+    extras.add_item(nav_css)
 
     chapters = split_chapters(cleaned)
     spine = ["nav", extras]
@@ -140,16 +150,19 @@ def build_epub(title, author, cleaned, enrich, cover_png, out_epub):
 
     for i, ch in enumerate(chapters, 1):
         c = epub.EpubHtml(title=f"Chapter {i}", file_name=f"chap_{i}.xhtml", lang="en")
-        c.content = f"<html><head><link rel='stylesheet' type='text/css' href='style.css'/></head><body><h2>Chapter {i}</h2>{to_paragraphs(ch)}</body></html>"
+        c.content = (
+            "<html><head><link rel='stylesheet' type='text/css' href='style/nav.css'/></head>"
+            f"<body><h2>Chapter {i}</h2>{to_paragraphs(ch)}</body></html>"
+        )
         book.add_item(c)
+        c.add_item(nav_css)
         spine.append(c)
         toc.append(c)
 
     book.toc = toc
     book.add_item(epub.EpubNcx())
     book.add_item(epub.EpubNav())
-    # Ensure stylesheet packaged
-    book.add_item(style)
+    # Ensure stylesheet packaged (already added above)
     book.spine = spine
     epub.write_epub(out_epub, book)
 
