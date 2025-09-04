@@ -105,18 +105,33 @@ def annotate(llm, text: str, title: str, author: str) -> dict:
     return {"annotation": content}
 
 
+def to_paragraphs(text: str) -> str:
+    # Convert plain text to simple HTML paragraphs; escape via BeautifulSoup.text later
+    parts = [p.strip() for p in re.split(r"\n\n+", text) if p.strip()]
+    html = "".join(f"<p>{BeautifulSoup(p, 'html.parser').text}</p>" for p in parts)
+    return html or "<p></p>"
+
+
 def build_epub(title, author, cleaned, enrich, cover_png, out_epub):
     book = epub.EpubBook()
     book.set_identifier(str(uuid.uuid4()))
     book.set_title(f"{title} (Annotated)")
     book.add_author(author)
+    book.set_language("en")
+    # Add minimal metadata description to be nice to converters
+    book.add_metadata('DC', 'description', 'Annotated public-domain edition with foreword, footnotes, glossary, and timeline.')
 
     with open(cover_png, "rb") as f:
         cover_bytes = f.read()
     book.set_cover("cover.png", cover_bytes)
 
+    # global stylesheet for better paragraph spacing
+    style = epub.EpubItem(uid="style_nav", file_name="style.css", media_type="text/css",
+                          content=("body{font-family:serif;} p{margin:0 0 1em 0;} h1,h2{margin:1em 0 .5em;}"))
+    book.add_item(style)
+
     extras = epub.EpubHtml(title="Foreword & Notes", file_name="foreword.xhtml", lang="en")
-    extras.content = f"<h1>Foreword & Notes</h1>\n<pre>{BeautifulSoup(enrich['annotation'], 'html.parser').text}</pre>"
+    extras.content = f"<html><head><link rel='stylesheet' type='text/css' href='style.css'/></head><body><h1>Foreword & Notes</h1>{to_paragraphs(enrich['annotation'])}</body></html>"
     book.add_item(extras)
 
     chapters = split_chapters(cleaned)
@@ -125,7 +140,7 @@ def build_epub(title, author, cleaned, enrich, cover_png, out_epub):
 
     for i, ch in enumerate(chapters, 1):
         c = epub.EpubHtml(title=f"Chapter {i}", file_name=f"chap_{i}.xhtml", lang="en")
-        c.content = f"<h2>Chapter {i}</h2><pre>{BeautifulSoup(ch, 'html.parser').text}</pre>"
+        c.content = f"<html><head><link rel='stylesheet' type='text/css' href='style.css'/></head><body><h2>Chapter {i}</h2>{to_paragraphs(ch)}</body></html>"
         book.add_item(c)
         spine.append(c)
         toc.append(c)
@@ -133,6 +148,8 @@ def build_epub(title, author, cleaned, enrich, cover_png, out_epub):
     book.toc = toc
     book.add_item(epub.EpubNcx())
     book.add_item(epub.EpubNav())
+    # Ensure stylesheet packaged
+    book.add_item(style)
     book.spine = spine
     epub.write_epub(out_epub, book)
 
@@ -178,4 +195,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
