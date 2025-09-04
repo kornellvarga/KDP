@@ -1,0 +1,28 @@
+name: build-kdp-ebooks
+on:
+  schedule:
+    - cron: "23 3 * * *"   # daily
+  workflow_dispatch: {}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements_kdp.txt
+      - run: python pd_builder.py
+      - name: Upload EPUBs as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kdp-ebooks
+          path: output/*.epub
+      - name: Commit metadata & covers
+        run: |
+          git config user.email "bot@users.noreply.github.com"
+          git config user.name  "automation-bot"
+          git add output/*_kdp_metadata.json output/*_cover.png || true
+          git commit -m "Update KDP metadata & covers [skip ci]" || true
+          git push || true
+

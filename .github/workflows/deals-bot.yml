@@ -1,0 +1,27 @@
+name: deals-bot
+on:
+  schedule:
+    - cron: "3 */4 * * *"   # every 4 hours
+  workflow_dispatch: {}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements_bot.txt
+      - env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL:   ${{ secrets.TELEGRAM_CHANNEL }}
+          AFFILIATE_REDIRECT_BASE: ${{ secrets.AFFILIATE_REDIRECT_BASE }}
+        run: python bot.py
+      - name: Commit state
+        run: |
+          git config user.email "bot@users.noreply.github.com"
+          git config user.name  "automation-bot"
+          git add state.json || true
+          git commit -m "state update [skip ci]" || true
+          git push || true
+
